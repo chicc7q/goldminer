@@ -1,0 +1,564 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>像素黄金矿工</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: #0d0d1a;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    min-height: 100vh; font-family: 'Courier New', monospace;
+    touch-action: manipulation;
+  }
+  #app { width: 360px; }
+
+  /* ── GAME ── */
+  #game { display: flex; flex-direction: column; }
+  #top-bar { background: #16213e; padding: 6px 14px; display: flex; justify-content: space-between; align-items: center; }
+  #top-bar span { color: #ffd700; font-size: 13px; font-weight: bold; }
+  canvas { display: block; image-rendering: pixelated; width: 360px; height: 580px; cursor: pointer; }
+  #bottom-msg { background: #0f3460; color: #e0e0e0; font-size: 12px; text-align: center; padding: 7px; min-height: 30px; line-height: 16px; }
+
+  /* ── SHOP ── */
+  #shop {
+    display: none; flex-direction: column; align-items: center;
+    background: #5c3a10; width: 360px; min-height: 628px;
+    border-radius: 12px; overflow: hidden; box-shadow: 0 0 30px #ffd70033;
+  }
+  #shop h2 { color: #ffd700; font-size: 22px; margin: 18px 0 6px; letter-spacing: 3px; text-shadow: 2px 2px #000; }
+  #shop .subtitle { color: #ffcc66; font-size: 13px; margin-bottom: 14px; }
+  #shop .gold-bar { background: #3a2000; width: 90%; border-radius: 8px; padding: 8px 14px; display: flex; justify-content: space-between; margin-bottom: 16px; }
+  #shop .gold-bar span { color: #ffd700; font-size: 14px; font-weight: bold; }
+  #shop-items { display: flex; justify-content: space-around; width: 90%; margin-bottom: 14px; }
+  .shop-item {
+    display: flex; flex-direction: column; align-items: center;
+    background: #3a2000; border-radius: 10px; padding: 10px 8px;
+    width: 90px; cursor: pointer; border: 2px solid #5a3a00;
+    position: relative; transition: border-color 0.15s;
+  }
+  .shop-item:hover:not(.sold-out) { border-color: #ffd700; }
+  .shop-item.selected { border-color: #ff4444; }
+  .shop-item.sold-out { opacity: 0.45; cursor: not-allowed; border-color: #333; }
+  .sold-badge { display:none; position:absolute; top:6px; right:6px; background:#cc2222; color:#fff; font-size:9px; padding:2px 5px; border-radius:4px; font-weight:bold; }
+  .shop-item.sold-out .sold-badge { display:block; }
+  .shop-item canvas { width:50px; height:50px; border-radius:6px; }
+  .shop-item .item-name  { color:#ffcc66; font-size:11px; margin-top:6px; text-align:center; }
+  .shop-item .item-price { color:#ffd700; font-size:13px; font-weight:bold; margin-top:2px; }
+  .shop-item .item-desc  { color:#aaa; font-size:9px; text-align:center; margin-top:3px; line-height:1.3; }
+  #shop-desc { background:#3a2000; width:90%; border-radius:8px; padding:10px 14px; margin-bottom:16px; min-height:50px; }
+  #shop-desc p { color:#ffdd88; font-size:12px; line-height:1.6; }
+  #shop-btns { display:flex; gap:10px; width:90%; }
+  #shop-btns button { flex:1; padding:12px 0; border-radius:8px; font-size:14px; font-weight:bold; font-family:inherit; cursor:pointer; border:none; }
+  #btn-buy  { background:#ffd700; color:#3a2000; }
+  #btn-buy:hover  { background:#ffee44; }
+  #btn-next { background:#33aa55; color:#fff; }
+  #btn-next:hover { background:#44cc66; }
+
+  /* ── SUMMARY ── */
+  #summary {
+    display: none; flex-direction: column; align-items: center;
+    background: #1a2a4a; width: 360px; border-radius: 12px;
+    box-shadow: 0 0 30px #ffd70033; padding-bottom: 24px;
+  }
+  #summary .sum-header { background: #0f1e3a; width: 100%; text-align: center; padding: 20px 0 14px; border-radius: 12px 12px 0 0; }
+  #summary .sum-header h2 { color: #ffd700; font-size: 22px; letter-spacing: 3px; }
+  #summary .sum-header p  { color: #aaccff; font-size: 13px; margin-top: 4px; }
+  #sum-total { color: #ffd700; font-size: 28px; font-weight: bold; margin: 18px 0 8px; letter-spacing: 1px; }
+  #sum-subtitle { color: #88aadd; font-size: 13px; margin-bottom: 16px; }
+  #sum-table { width: 90%; border-collapse: collapse; margin-bottom: 20px; }
+  #sum-table th { color: #aaccff; font-size: 12px; padding: 6px 8px; border-bottom: 1px solid #334; text-align: left; }
+  #sum-table td { color: #ddeeff; font-size: 12px; padding: 6px 8px; border-bottom: 1px solid #223; }
+  #sum-table .pass  { color: #44ee88; }
+  #sum-table .fail  { color: #ee4444; }
+  #sum-table tr:last-child td { border-bottom: none; }
+  #btn-replay { background: #ffd700; color: #1a2000; font-size: 15px; font-weight: bold; font-family: inherit; border: none; border-radius: 10px; padding: 13px 40px; cursor: pointer; margin-top: 4px; }
+  #btn-replay:hover { background: #ffee44; }
+
+  /* ── OVERLAY ── */
+  #overlay { display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:#000a; z-index:10; align-items:center; justify-content:center; }
+  #overlay-box { background:#1a2a4a; border:2px solid #ffd700; border-radius:14px; padding:28px 32px; text-align:center; max-width:300px; }
+  #overlay-box h3 { color:#ffd700; font-size:20px; margin-bottom:12px; }
+  #overlay-box p  { color:#ccc; font-size:13px; margin-bottom:18px; line-height:1.6; }
+  #overlay-box button { background:#ffd700; color:#1a2a00; font-size:14px; font-weight:bold; font-family:inherit; border:none; border-radius:8px; padding:10px 28px; cursor:pointer; }
+  #overlay-box button:hover { background:#ffee44; }
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- GAME -->
+  <div id="game">
+    <div id="top-bar">
+      <span>第 <span id="lv">1</span> 关</span>
+      <span>目标: <span id="target-disp">0</span></span>
+      <span>时间: <span id="timer-disp">40</span>s</span>
+    </div>
+    <canvas id="c" width="360" height="580"></canvas>
+    <div id="bottom-msg">看准瞄准线，点击或按空格发射！</div>
+  </div>
+
+  <!-- SHOP -->
+  <div id="shop">
+    <h2>黄金矿工</h2>
+    <div class="subtitle" id="shop-subtitle"></div>
+    <div class="gold-bar"><span>💰 总金币</span><span id="shop-gold">0</span></div>
+    <div id="shop-items">
+      <div class="shop-item" id="si-0" onclick="selectShopItem(0)">
+        <canvas id="sc-0" width="50" height="50"></canvas>
+        <div class="sold-badge">售罄</div>
+        <div class="item-name">生力水</div><div class="item-price">$200</div><div class="item-desc">钩子速度+20%</div>
+      </div>
+      <div class="shop-item" id="si-1" onclick="selectShopItem(1)">
+        <canvas id="sc-1" width="50" height="50"></canvas>
+        <div class="sold-badge">售罄</div>
+        <div class="item-name">幸运草</div><div class="item-price">$150</div><div class="item-desc">金块价值+12%</div>
+      </div>
+      <div class="shop-item" id="si-2" onclick="selectShopItem(2)">
+        <canvas id="sc-2" width="50" height="50"></canvas>
+        <div class="sold-badge">售罄</div>
+        <div class="item-name">石头书</div><div class="item-price">$100</div><div class="item-desc">石头价值×6</div>
+      </div>
+    </div>
+    <div id="shop-desc"><p>点击道具查看详情，每种道具本局只能购买一次。</p></div>
+    <div id="shop-btns">
+      <button id="btn-buy" onclick="buyItem()">购买</button>
+      <button id="btn-next" onclick="startNextLevel()">下一关 ▶</button>
+    </div>
+  </div>
+
+  <!-- SUMMARY -->
+  <div id="summary">
+    <div class="sum-header">
+      <h2>⛏ 游戏结束</h2>
+      <p>10关全部完成！</p>
+    </div>
+    <div id="sum-total">$0</div>
+    <div id="sum-subtitle">总挖掘金币</div>
+    <table id="sum-table">
+      <thead><tr><th>关卡</th><th>目标</th><th>得分</th><th>结果</th></tr></thead>
+      <tbody id="sum-tbody"></tbody>
+    </table>
+    <button id="btn-replay" onclick="replayGame()">🔄 重新挑战</button>
+  </div>
+
+  <!-- OVERLAY -->
+  <div id="overlay">
+    <div id="overlay-box">
+      <h3 id="ov-title"></h3><p id="ov-body"></p>
+      <button id="ov-btn" onclick="overlayAction()"></button>
+    </div>
+  </div>
+</div>
+
+<script>
+const W=360, H=580;
+const MINER_X=W/2, MINER_FEET=130, HOOK_OY=MINER_FEET-22;
+
+const LEVELS=[
+  {goal:400,  goldMult:0.8,gemMult:0.8,rocks:6, diamonds:1},
+  {goal:700,  goldMult:0.9,gemMult:0.9,rocks:7, diamonds:1},
+  {goal:1000, goldMult:1.0,gemMult:1.0,rocks:7, diamonds:1},
+  {goal:1400, goldMult:1.1,gemMult:1.1,rocks:8, diamonds:2},
+  {goal:1900, goldMult:1.3,gemMult:1.3,rocks:8, diamonds:2},
+  {goal:2500, goldMult:1.5,gemMult:1.5,rocks:9, diamonds:2},
+  {goal:3200, goldMult:1.8,gemMult:1.8,rocks:9, diamonds:3},
+  {goal:4000, goldMult:2.1,gemMult:2.1,rocks:10,diamonds:3},
+  {goal:5000, goldMult:2.5,gemMult:2.5,rocks:10,diamonds:3},
+  {goal:6500, goldMult:3.0,gemMult:3.0,rocks:11,diamonds:4},
+];
+
+const SHOP_DEFS=[
+  {name:'生力水',price:200,desc:'下一关钩子速度+20%，出钩和回钩都更快。每局限购一次。',applyKey:'speedBoost'},
+  {name:'幸运草',price:150,desc:'下一关所有金块价值+12%。每局限购一次。',              applyKey:'luckGold'},
+  {name:'石头书',price:100,desc:'下一关石头价值×6，废石变金！每局限购一次。',           applyKey:'rockWorth'},
+];
+
+// 道具图标emoji用于HUD
+const FX_ICONS={speedBoost:'⚡',luckGold:'🍀',rockWorth:'📖'};
+
+let gs={};
+let timerIv=null, selectedShopItem=-1;
+
+function makeGS(){
+  return {
+    level:0, totalGold:0, score:0,
+    timeLeft:40, started:false, gameOver:false,
+    hook:null, items:[],
+    fx:{speedBoost:false,luckGold:false,rockWorth:false},
+    shopBought:[false,false,false],
+    pendingFx:{speedBoost:false,luckGold:false,rockWorth:false},
+    history:[], // {level, goal, score, pass}
+  };
+}
+
+function initLevel(){
+  if(timerIv) clearInterval(timerIv);
+  const lv=LEVELS[gs.level];
+  gs.fx={...gs.pendingFx};
+  gs.pendingFx={speedBoost:false,luckGold:false,rockWorth:false};
+  gs.score=0; gs.timeLeft=40; gs.started=false; gs.gameOver=false;
+  gs.hook={angle:Math.PI*0.5,dir:1,speed:0,outSpeed:0,len:0,out:false,returning:false,item:null};
+  gs.items=spawnItems(lv);
+  document.getElementById('lv').textContent=gs.level+1;
+  document.getElementById('target-disp').textContent=lv.goal;
+  document.getElementById('timer-disp').textContent=40;
+  document.getElementById('bottom-msg').textContent='看准瞄准线，点击或按空格发射！';
+}
+
+function spawnItems(lv){
+  const items=[];
+  const goldVal=v=>Math.round(v*lv.goldMult*(gs.fx.luckGold?1.12:1));
+  const gemVal =v=>Math.round(v*lv.gemMult);
+  const rockVal=v=>Math.round(v*(gs.fx.rockWorth?6:1));
+  const TOTAL=20;
+  // 固定保留槽：大金块2+小金块3+宝石2=7格，金块每局必出
+  const GOLD_LG_MIN=2,GOLD_SM_MIN=3,GEM_MIN=2;
+  const reserved=GOLD_LG_MIN+GOLD_SM_MIN+GEM_MIN;
+  const diaSlots=lv.diamonds*3;
+  const actualRocks=Math.min(lv.rocks, TOTAL-reserved-diaSlots);
+  const grid=[];
+  for(let r=0;r<5;r++) for(let c=0;c<4;c++)
+    grid.push({x:38+c*78+Math.random()*16-8,y:200+r*66+Math.random()*14});
+  grid.sort(()=>Math.random()-0.5);
+  let gi=0;
+  // 1.石头
+  for(let i=0;i<actualRocks&&gi<TOTAL;i++,gi++)
+    items.push({...grid[gi],type:'rock',w:34,h:30,val:rockVal(6),shape:'rock',col:'#999',col2:'#666',grabbed:false,active:true});
+  // 2.钻石+护卫石
+  for(let i=0;i<lv.diamonds&&gi<TOTAL;i++,gi++){
+    const dx=grid[gi].x,dy=grid[gi].y;
+    items.push({x:dx,y:dy,type:'diamond',w:14,h:18,val:gemVal(650),shape:'diamond',col:'#ccffff',col2:'#88aacc',grabbed:false,active:true});
+    if(gi+1<TOTAL){gi++;items.push({x:dx-26+Math.random()*8,y:dy+Math.random()*14-7,type:'rock',w:28,h:24,val:rockVal(6),shape:'rock',col:'#888',col2:'#555',grabbed:false,active:true});}
+    if(gi+1<TOTAL){gi++;items.push({x:dx+26+Math.random()*8,y:dy+Math.random()*14-7,type:'rock',w:28,h:24,val:rockVal(6),shape:'rock',col:'#888',col2:'#555',grabbed:false,active:true});}
+  }
+  // 3.宝石（至少2个）
+  const gemCnt=Math.max(GEM_MIN,Math.min(4,TOTAL-gi-GOLD_LG_MIN-GOLD_SM_MIN));
+  for(let i=0;i<gemCnt&&gi<TOTAL;i++,gi++)
+    items.push({...grid[gi],type:'gem',w:13,h:17,val:gemVal(300),shape:'gem',col:'#00cfff',col2:'#006688',grabbed:false,active:true});
+  // 4.大金块（至少2个）
+  const lgCnt=Math.max(GOLD_LG_MIN,Math.min(4,TOTAL-gi-GOLD_SM_MIN));
+  for(let i=0;i<lgCnt&&gi<TOTAL;i++,gi++)
+    items.push({...grid[gi],type:'gold_lg',w:22,h:18,val:goldVal(200),shape:'gold',col:'#ffd700',col2:'#cc8800',grabbed:false,active:true});
+  // 5.小金块填满（至少3个）
+  while(gi<TOTAL){
+    items.push({...grid[gi],type:'gold_sm',w:14,h:12,val:goldVal(70),shape:'gold',col:'#ffd700',col2:'#cc8800',grabbed:false,active:true});
+    gi++;
+  }
+  return items;
+}
+
+// ── draw ──────────────────────────────────────────────
+const canvas=document.getElementById('c');
+const ctx=canvas.getContext('2d');
+
+function drawScene(){
+  ctx.fillStyle='#1a1a2e';ctx.fillRect(0,0,W,H);
+  for(let i=0;i<20;i++){ctx.fillStyle=i%3===0?'#ffffff44':'#ffffff22';ctx.fillRect((i*79+7)%W,(i*53+3)%100,(i%2)+1,(i%2)+1);}
+  ctx.fillStyle='#2d5a1b';ctx.fillRect(0,MINER_FEET+2,W,10);
+  ctx.fillStyle='#1e3d12';ctx.fillRect(0,MINER_FEET+10,W,6);
+  const ds=MINER_FEET+16;
+  ['#3d2410','#4a2f1a','#3d2410','#533520','#3d2410','#4a2f1a','#3d2410'].forEach((c,i)=>{const dh=(H-ds)/7;ctx.fillStyle=c;ctx.fillRect(0,ds+i*dh,W,dh+1);});
+  ctx.fillStyle='#00000033';
+  for(let i=0;i<30;i++) ctx.fillRect((i*97+20)%W,ds+(i*61)%(H-ds),(i%3)+1,(i%3)+1);
+}
+
+function drawGold(it){const x=Math.round(it.x),y=Math.round(it.y),w=it.w,h=it.h;ctx.fillStyle=it.col2;ctx.fillRect(x-w/2,y-h/2,w,h);ctx.fillStyle=it.col;ctx.fillRect(x-w/2+2,y-h/2+2,w-4,h-4);ctx.fillStyle='#ffff99';ctx.fillRect(x-w/2+3,y-h/2+3,3,2);}
+function drawRock(it){const x=Math.round(it.x),y=Math.round(it.y),w=it.w,h=it.h;ctx.fillStyle=it.col2;ctx.beginPath();ctx.ellipse(x,y,w/2,h/2,0.3,0,Math.PI*2);ctx.fill();ctx.fillStyle=it.col;ctx.beginPath();ctx.ellipse(x-1,y-1,w/2-2,h/2-2,0.3,0,Math.PI*2);ctx.fill();ctx.fillStyle='#cccccc44';ctx.fillRect(x-w/4,y-h/3,4,2);}
+function drawGem(it){const x=Math.round(it.x),y=Math.round(it.y),w=it.w,h=it.h;ctx.fillStyle=it.col2;ctx.beginPath();ctx.moveTo(x,y-h/2);ctx.lineTo(x+w/2,y);ctx.lineTo(x,y+h/2);ctx.lineTo(x-w/2,y);ctx.closePath();ctx.fill();ctx.fillStyle=it.col;ctx.beginPath();ctx.moveTo(x,y-h/2+3);ctx.lineTo(x+w/2-2,y);ctx.lineTo(x,y+h/2-3);ctx.lineTo(x-w/2+2,y);ctx.closePath();ctx.fill();ctx.fillStyle='#ffffff99';ctx.fillRect(x-2,y-h/3,2,4);}
+function drawDiamond(it){const x=Math.round(it.x),y=Math.round(it.y),w=it.w,h=it.h;ctx.fillStyle=it.col2;ctx.beginPath();ctx.moveTo(x,y-h/2);ctx.lineTo(x+w/2,y-h/6);ctx.lineTo(x+w/3,y+h/2);ctx.lineTo(x-w/3,y+h/2);ctx.lineTo(x-w/2,y-h/6);ctx.closePath();ctx.fill();ctx.fillStyle=it.col;ctx.beginPath();ctx.moveTo(x,y-h/2+3);ctx.lineTo(x+w/2-2,y-h/6);ctx.lineTo(x+w/3-2,y+h/2-3);ctx.lineTo(x-w/3+2,y+h/2-3);ctx.lineTo(x-w/2+2,y-h/6);ctx.closePath();ctx.fill();ctx.fillStyle='#ffffffbb';ctx.fillRect(x-3,y-h/4,3,5);ctx.fillRect(x+2,y-h/6,2,3);}
+
+// 江屿图片
+const JIANGYU_IMG = new Image();
+JIANGYU_IMG.src = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADkAAABaCAYAAAACeP5xAAAnLklEQVR4nI2cd5RkV3Xuf/uce29Vp5kO03mmR6M4KCIhCRQQQtJohCUEJhssGx7BLDnpYRkwtpffc+DZxgSDzeN5mQw2CCRLgIRGWQiURhElFCZP59zT3RXuPWe/P86t6uqekfBdq2a6qm44++x9dvj2d0pUHa90qCoikr8zgH/F84983eHvX+6zX3efKCqq0xQrQpZlr3CxOcJfL3PUHiA2UrFGjS3oF7/0ef3vXvdy79d+pnrkW9bOec1rXqNiI3U+BQTPrx3Cyj1qmlQ1gMtverjGxEZae6h6ixGHc+makXvWztt/R1tHOr/xuiRJNHMRQkq79Uz/5E7M9m0ooLp2DLWxH1GTDhF7RAFNFKtB0Z/eQsF5kAyPEiUFXa2Bww2jNtCdO3dqHBfUmORlVdB4r9p1Nk40zUCpohgmfnQb3in+ttsR8WuuF5T0MKswjTcNWl17oSJ4sptvx2dK6dbbMVhQxfuMKClomh4+7tqDjLHa179ZX/e6c3nyycfF+6qsPadxDI3r30RxmETxgOJ/eifGVJFIwR/+TBEFjUE8jb6mLuSRHEW40oICPgzAO0d6x48RYwCDqpIUojVP9Jx40pu0t2+jdnb1MD5xkLm5OTnplFNVrFUThdeK5Rx+mEhUVfNxaD6mCkjMtX/1Wby1RBaMWftsQCOOaK61dRButiKsldy8kgof/eRfI7aIVg2iPj/fIxJhbKH+sKOPOVn37rkPpMrM7BQgrGtfp339XQwMbmCwf4jB/o30D3Rqd0+HirVqbVy/3jmXDzQ3W03YmrQg4vi9//VF/vGv/xwRpXzH7UdwcIBkqz6XXxdCrLVauffnmMVDiCnwiX/4LP/4sT+C9U2YCy/IJyW/ef63McKG7g6y1DE7Pc/A4BCeEpBhpCmf2wyIWFkehuGDB/MbKSIG1KC5M/Q33sSHPvd1/u3P/whjMrwTMFDYvo00Xet8Vulvta0EzZhVa0XFEC0uI2oR9fz9n32MD376n9CFKqpBKBC6Ovvp7R6gr6cP7xTNhJmZBVQEr+VcI4XcOVRRPGKyfKodqo7BjQMMDg6ycbAP9YKSIaKoejSO+fKffZA/+8z/A4kQ9YjzaHakuG1e/l3N+axWNah4MB6McP0td/KVv/wDvFTr5/T29hInitgMMRG9vQPULL6pqYnRkWlGhidQb0FSRIugFu89oiBE4ZnigoYNQdhNPfnSEbxGRCr8zSc+gM8cahTB0cJqBxZC4epDVF2D0/GsNiGP2FjdzTvAg4k8v/Xn/wdXmeX6p55GrdLbswkxQRPGKlptDW6cMhNTk7lgjv7+HkRiBMvw8H6CUVrEhHXd09NHFOVrMMxs0LA3CE2MTo2R3nAdYltRk/sD8ZhCC+aC8/DerXhtHEJcFzKsbizgUZU89oRYaUyiv3X2WUimqBGQItc99vNwI2Pp7e7EiMvXkWVsdBzvJ/InxYgxCA5FMCYCbxgePQAiub8MgxWF8dExTGQZ3NiD+oY0Uhzel+nb0EF0+ZuJDZR33AsuBSK85uu38VADDat0leMJGtW6FYtYJQK94adocxN2+4WgEf19G/BqMTZDDKg3jAyPAjA4sAn1ESNje/IHCT3dfUxMjtadSf9Ad26aID5mYWGOxcVlFAUsGzf1BSsCPFWEImI8mlmQjKnhCZZvuQUVg71iO7MTU9Le3l6XAXGgNk9uVqV1mi9ymwuaz6VJ1N18F+aKNwDQ39+Xa9lQm0AjMWlVQMqoWsbGxrAmprtnPSIWYyJEFK8VcElY4+JQHyHiEANiUvAFhg9OMrixFzHV3EdYBAOiqKZ4V8Bay8jBA5Rv2UHX9kuZV7fKu9YcaD3vXqtJxAd154e1kSogWFrb2ljX1oKJq4jEqEtQKpRKJYqFAkjM8MFRkkLEhq4exsfH6RvoAF/I753hvcdIE6oZKsu504kRccEpSUy55GhqakKpglQxfh2eSt2Evc9Amxgd3kt6190Utl10hIrkCCEkrEcBNfX0Ko5jRSK6OgdR8bS0RWCCBtQbVMogjqbmCDEJShUxjp4NXRib4VwV8nwSUwE81lrEVEkSxZpmhAJWDMYqxiSglmKToJqiHkSb8VJGVfHqqGQxVd8Faujt30S87WKuu+6HvNJxhDUZJiTLICnG2t3dAT7GWIuNqwgRiAYNmAzUolJGtDkPPxbny4wenKZ/sAcwIS6qAyKEiDiOg7m6ImlWwpggfIjRAmSod3gcYlxuCWGFHnPqO3HVlDh27HnhlzQXM1584Zdk1cqv1ySsZP7ee+K4Vbu7eoLJRhHGekQsqsqJJ18azE9jVC34JryHA/tG8JkGq7AhqVBv8R6EYq7VLFSDPgKpEic+f26EkoHkZilhHeObGB4e5z++/UO++53r+dB7zuX+O75BxWUU17eyWE7p2jBEZK2uTWSOKGTtsFGs5130To475a1hwcsySjmYEBki61CjeBfiIVLJzTx4P4PhtFdfhFcXtJxrvZo1A1BNHcpymABnc1OsoN7kExdiZBQV+dQn/4Znf3QTF/gFXu8Wed/mXu69527e97Yz2PPMz/iHT/8l/YPHsaFnI9aKHql2jQ6zX2P1wss+inMpkHL8Ke+hEGVUKiXSirLnpR1UveOEk96GeMczT9+A+AiRMqoOp47ItFFc38/WDe9CsLhsgZ33/4Czznk7La0xjz/4fbyPePXZ7wajPPLzr5MkYSLUh5htjPDNr36fN7QoUKH1vDfxj1/4HFdf/VHOd8rR1TJ/1doRPHuaoWLYsKGP3r6NOjE5BigGGB4eFRGLihq8enp7evG4ELilgpGYY7a+CaSJarrMwZfu5tQzLiZKEqpli/eOzHuyrEK16hje+zOcS7EU2bx1O8ViC1FiEDHsuPFzHLP1Aoa2nEgUNWNtjENQyhinOOdC9SEZYNjz/E383698jd95z2/z3f/8D97/lksZXk755LWf4DNf+hLu7tvYsZDygQ/9Nh3dpzI+9hgRCYYIscLY6AG8zwQMYq1oX+8WvE9R8YhUUVGMMag6vIs5dusbOLj/V7hsHFQw4vNQnYUiVYsUmlqpVEYZPjhFX+8Qx269hJm5CWYn70d8B2MTe+jeMMgxJ11CoakVsRbnHOX5XRzY+xBGBChSqjjQmKnJ/VTvvYPzr/1THnzgMUQ8qqaekcVxzLM/+glb3/xmBgY34F1CkkTs3bsXweH9Sr1osiyT4dHdIFWEBDTBGA9SyWOYsvuFu5meeD54UlWQBBHBECPGY6IKaXUOEcvGjQPMzk5z313fYGriYYxrAXX0923G2Izdz9xDabGMr1qKsWf/nocRmlEivKbEUUYSB+cTt7Tx0IOP8M///DniuMDU9AgLCwtccMGFlMvLrF/fgdTwHKlSSefo7W3DudUx0wCoV4kLEWI82GqeSEeIWMbHxxkdnaS9sz1kOSJ5MI7zkscGjWIQIlSVDd3rwCjjI5MhzzYe9RkjIyH1G9v/FKXyBE8+dH3dKVmTYMRiTcLIwXFuu/U27plcpLUQc80115CmFbo3DLDt0ov55je/ibWWPR6OPmZT7pVDKjcxPkcUrcaRopqD3bdnv5jIKtSQgXCeiGFgoBdVD8ZhojTPdMrBfDAYElTSBu/l2LChnenpWRRDSMczNg0OMjM3iaqyNFNg09GvZXjf/RhjyLISQkRkhRtu+CGl5YxkXYHFhx7Kw06EMQb/4E46Tz2DyKV84wc/pJJWEXFUyo6pqdk8+fe0tjbrwsKiGGMwIQuROvygvhYvBXxEf38/YrIcioxQH0MukM/iOmyimueiBtRHFItFRCwjY/uoVKuQa7lSKiPAxOhe5g9NkGWe9dIZ7k0WPHRmyVJDUixw5+QiNirQ3FLE3XcvWp1n5tab+PaNN3HFW7bX43WhGDHY319XzlFbhjAmLzRCJhJKqzR1FJoSBUNf70ZCQaKYKA1JcrgC8Kg3eO+J4pCJHDwwzcBgN0YsBw6MMjDYjXeKmIyR4RkMEX09m1FZBCPgEjDLYITBtj5GFuaAZUQihg9O8l/X3wpSZX17KzZpYnpxDpsmSJRRXS7x8U/8MVmWAR7vg/VkqQNXYGxiFMHjfajZ8jgZiuSkWFAQ+nv7EQUbOdRUQkJNhohDNQRwxOWVRIL3BvfI7cRnvYnKPdfj1rWz5Tfeg7WKqmFwsA+RmIP792GMx+OpFXz9/b0kRKAOKKA5JPK2d13KDT/4MRdd8kY2Dg6hVDBYnBNGRsfZNNQdfAggkqDqMTYoYLB/M6oZNZC5ngykaYpg6e7qCdlLUsGrxUoLSjn3vCZ4WMqIRhgjeHUMHxjHL6ZU770BNZa4tEwcx6RpKTdf8A5OOuV45udn607CawWXGqIoRyNsRrUcim285w+v+QgbN/UihOUR/IJBjMuXieSfpyG9VA8a4zXFGEuhUNBKJV0pqZNik/b3DoQqQQRxzfmNUmoVvHOC+kq9LEJjDIbKQ3ezVFmAM89Fzjib+aSJkd176OjoCM8lQ6kwPTNWL7kUjzqLNZCkCsYiajEGNq6L0AaIFC8YCeNSF1bM9PRsWEK+gLF5xHCFHMoMiUr3hsGVEEIeAJRKENAoRIdyBxOhufaMKaNCeK+KiMOToZUSza+/ECTFS0rx6C2Ud97C3t37sJGnq7Mv5LVqcb5KlgaL8HhUMkRCoe4yZXpqgj07bgA1GBMxcnAWj5K5FOezkKSIZ2lxGSW0LIKzdDiWURwQcKsscytCjo+P09O9iYCZVFGpgjYF56KVUD34CO+jXKuOifF5VC2lxZC0W2vxNkFsgaR1HaUzXsftX/8y3llmZ2dDFLWGSJoRb3EuxUiMqyheQZ1BKBBHBHDK+qA1VwGvFHyMenCaBRi01hRSctRAMMYwPnUAEEQM1hqKxSRAAM3N67BWEHFEiQVNQv0nrg4leFFcnleKGtQlIClzC/MUzjkXvCH3A6gKTSqcPdSRF8kZSgCEvSe49hzjOaVrCxpJHaKcf+Yp5uI2jDGUSiWyA0+hqgy1DoTUT1PwJgC+KnjJ8D7cH1dkQ0cfoxP7EQklo3MaHM+69jYdHBwk8s2gwsHR3Qxu7MlHLCAeUaU/HmQsHaVSEVRLeB/WgKpDI8NRm09geHgyTErNg3qt15YDfYNAhvcW9TFGLCqO56cmGRnfBwLrt57C1lcdh0thYWYaO3QKUZwwMjnO2cecwP65GTAawqEo4uMQp4NR58idYG1ewnkfzFU0D38YDgzvYnCwt75SMZXcHJTECKhgjeGZe28N3SNSvGnjxK1nsnfXs2SVBdLKNFqZxVdnWHzkYSKr9Pd1MTI2jHcx3gdg+rj2LqrAxOSBOoRoC+08+tgD9PcNMnz3jbjqAqXFabb0Ho2rRvS2DeSQo4TKhRKqijE+QJmmREtLCweG91BrGIXcNYcho8SiCHgbPKgKRhK8C4hZQag7kOPEUV3yqDNEbonnnn4EwYJmSH5zVUfzaUdT2nkPIAz09TM+cRDvIo7pGgJneHb8AKlmgOBuv4ny0jQe2PfkbXS//gLwJYyW2T+yi7msTKuxHL/5BPCKyzzexYhPIEfhhQLWxCCCp8Hx4A2xNeze93xD+haBpCu4j4/BK5oqNvL4cpWR0b10dLThtSnErtxskQhJS8z/7D6EDLv1RPb/9EZEKvT1b6K7uYOZuQXu3fUkNo7p6RpAfISe9Vpmbv0OUilju45CJUGTIpk4liZeopTOsWtugk1NRS495TUkeZVkRUnLAXLx3tNcbKGrvYeJyVHi2AYhy+VlyXwAHkPT1WFsAJ7wedVBRmwSnMLo+BhZZLEC3/n2N9j1zJOc2TSANHVjo3aipg5s2yZ6L3sHRJ0ginnV8fzshuvpKa7DR1WeH30BgyIaBrb7of/CtLTTeflVJO0DmLiIidqwpp046WN7z3F8/k+uZXjfA9z5/GM8PTFJZgx4S3/TBtCY8YlhjIQ1ilFEIE2zkLt6D3EhUfVCllZkcGCz2iRkEt6DwaI+4rR1/Tw+d5Cp2XHm7/4RL7oif/yGi0mM4Q5RcD44GReaQ7X1HkWGanWJM4dOp6xTPDcyi8ehlXlUHDbuJKtOEiXdqEAkUM0qGFvIkwHLG4ylqBXKItw++SL+4AjHv/l3qFarHNfezQsz04xPHaS7sx9VZXJqVGxs1KU+ZDzGEEKGOhYPlRHj8FphZGQizLTLexISvJXz4FLP/7hoGwVRXmwSLr/y9zC2gKrHWkFdhs/SPGV0aLrMzt338cTeZ1j6xc2ke57EFjpJit1k5WnUCOVyGdTw1a//O4Kto4fGWj77xE4qBioocdKCWV6gUimFuE0cUj4AyZiZHQsJUBoS9HrG4zMVa4V165sZHR/FVYphDUpImL0Tds7sZ0vHBgRP2hrxWHWaBwx8/+77IKvgdaWdZ6MiJso7S0bQOENMEetj4hO2YpuLZAsjpEujiBUsgpUwme//3Q9y/6f+vt5K91rhjJNP5u/uf5gHFvaH5qzxzM7PcMz6Pp6b3Mfk5GTIxzXGuYZWeaOQodRKBTyPPfqwhJ6kUK1UEJOi6olUaLZFRA3rugagXKHk4OyzzuDHN/0bguVjl72dB6/5a3Z+7H/x1Q//CWosoiaPpym+cghTWYRKihw6hC8thnDsI8RWQ7ZiLU1OePFz/8IFQ0dj1YBkvPb0LXinOEkhc9hKilSUmelJTJJiIsv45F45jJ7zcu10MVaNDRlKe0tMUmxmanqB048+gUd3P4cefAaXNGMM0DEAGmPjiELzOqxbQq0iJBgTsXRogWo6icGHJMBnDN92KwMXbEfbCpi8W515iAvrA4xiMiLbirFKWimRZQv48RFsUkCyFCqLNB31akoz+/DlgD9I/2ZQmBgfk+7u3rosh+GuAI888ggIqFPc2G6kshwSnyhGvGKGtoItYrIUJcUM70IHjwmlDvCOqz6NRzHWc8P3Pk25PIdRhTyR9sbQ/xtvQSUgc15SJPNEvsLs1AQfvuYrSOpImluoLo5w3fc+g+75FbYpoTIzQcGl+Nb1JEmMLpfJyiWSpgRrErxL6e7ufmVNxnGsTkNfpOBhef8jiLaCzSEQSfBxTLq8RCGxiM9pKCo4A//w1et59qVlvGnm7z/5VjYNdSAmASmgYhBZQolQSTASobKIZgYrgq94pDKFZgWMT1l6/DGqixP4itJ1/Aksd62nqbgeyhW0OcLgwYfSSo3wn7c+wns/8G5ZuxJfkf1x4daL9J47/w2vFURTZGEC2jdA1ELTUa9meddDCEWmf/Adoi3H0Xr2mSEhVsHEzSHtK8ZQjFFpyVvlKWISHj7rDJaiVi588J7g2bMUqhkmdWi5BMDUt76OaMpiFY5633vRpjZESsz9+DpwRdrf8S40DcCVMUXYsEmwtdGvEbJWnIbObDC5kJZZZOp5RVPExZBY3Lo2yk8+QktXNz5pw4hh9sVnKN//C/o//Luw3AQJODw2SdCCRYrr8GoC0qcK3/wuPhNIDPaqq/DEiFZRnyFpipYyxCuiKU4txlvEVllkkdaxOfwpr0ZchvgU5hbJVNl27tXcvWtHg1c9oibNYcyPi15zmbrFCvc++I1QzhTbkDjBWA/O4Pc8iekYCmWOL4SmqQWwGGvROEbjGLFxCCMakPn0kQeJf/k0v7j7Hs759ndDxuA8BsF7RdJqIDdkBnyZWrcqHd1NfMKp4f5GQtLhq1x2znvZ8didDV51dR9rlZB1okIu6PbXXKk3P/gDGX1un27a2okaQcWHDIiMNHPYUhnrLdgq+JhMDSaymMjjTYKYVtSkOUKvqBYR8ThTxGQeTCnvbOehRlJCf7IY1nuqmKgE0smVZ1/JTY/+ELEOl5ctZ27ZzuN7HxJkxQJrstQ4Aw3e1TecEMzX6TJRXGDTqcfLRVu3613P3IrKEkjKe6+4hup+j4kzfrDzP3GVSYzGGOMxtoA3NYsoBSxG8wfjgiZcNWhQA0ePnIqqGIxpQoziM48pRJx74jt5cO/9qLdsO/ntoV62wnR1nCf3Pb4qLtYx45XFGdI57zO8D6zHOlCsLkfB3Kr3O+9+SJ9/7Jc4zTDGqIjomUefqi/c/0vV6oxqNqnqZjRzk6puTr0bV1+dUV+dUVeZVp+Nqrp5Vb+g6qfUZ9Pq0il11UPqs2n12ay6dEp9ZUk1dXr5idvURFYxohjRay//fS2Xq/VxN44vyFH7TOuv/IPaRX6NUC//sjY8NIoixYiKifSNp16kV2x9h07tnVDvF9S5eXXukHqdVXXz6qvzuuPWn+jmowZ048YhbW6K1fmZIKifU+8XdX5mXD/87o/qhSdsUyK0ubUlFxDFoHFkdLUiwrhrCgp/+1VCNnjXnPPSYNuNzMkVUwgcVsWiPpNyZZHm5g4FQ7l0SJqaCuqxWOt446u2EVVbKWULGDfN9370H5xx2XYwKS6LwSwxOT7DWQPbiGPLzl33UbFLHJpfkLb161TUUE2XJI7bVMlQdziVJbT4a10ACCDWauZyLqSs4u40ClnzumsFhZxbkMSKL+D8ooDBWKtKfj8vKMqVF7yD0swh7nzuNlSVTUMDuAzGxvJqwQU8yCDYSKlWMonjgqbpWrLD6qPGWFkb61co5g1CrqVkr7CF658gmJwxFTg9r3SUSiXWr+/SYzcfy1xpluEDB4ltxBnnnEG1mmERPv2/P8zXvrWDF/aM8vRjj3HhmZdx+wM3yQp//OV3LqzlG9UUUmOT1TS8Rshau26FV1f/P4f0wwzZwMnRGi3t8IkeHNysrz3nTIYPjjM8PAziGezfyKOP7mTjUI5om1pMjkmShImxSf72b/6CublDdBa6+ei1H1ltluQkX8lyEGs1oWr1e8sKN900/NswYJGVWQmgVVI/LQhYoz4fThx541nbVER58IFf8Nxzj7Ohex3FYpGpmUmU3Bt6i9e0jgC6zHBocZrMexaX5/iDT/0hLst0amyy4c4uaGlVuGkYvkYNJqro6nIyxMmg3vz8hmQgAMwNs6SNJnS4kHc8fDvHHHU86zs3kBTmaW3ppKXFMTI8QVJoIspixueGSVMTkPp8KX3hnz6PsTA1NYvPHFdf/T956dnn9faf7xCDhGZTrojAkq4JoTmangHxKl5BWK8NI10h89ZsOZir5FRpxOcvV1+rkvcpa8ebzvhNNeIQCR1h5xzFYpGR/TOYzHPBsefxV3/yhyzNjnDW0Om8651XccXpl/CVv/072tTzk6/exugTU5xz7lmUl8vccd8O3nHuOw/bkiHS6GTCuMIoc1RC0pzS3RAVVki9OecVl9t9bS0ewQGIz01k5UYXn/oWvfOXN3HCcSdTLZU5+ZgzmVkYobJUYuejNyJZFcXWa87TTryUJ5/eEepUCaC1WOHKbR+jQgWxzfz4gR8w+uKoDB3fu+rxtY06h/kPTMOYGkGPepajqzIIr9Xw8rqSTWi1HnhXn5vivdf3XvI+Pf/V56v3mao6VXW67ZTtqjMH1c/sVj+9S/3MPnUzL6rOHdB0flj9xD71k7vUT+xRN/WSXnza21RV83uovvX1V+ncyOwRExLvPV4r+biyNd+vJAOmcdPLSv9fgqaw1Npg9bUpWW6yKzN14SmX61vOez/fvf1bHH/ayau8rtjQSgALEoFm4IXfOP23sJlHTRqKaJMG+NJqfSzgaR9sZl1fu1565lvrZhMcSz4WtdS2V7zcfq9VQBas9rI10wxetmbCqx2OqnLvUz8VSym/TWXVd7c+fAvBQWTgXeglGsPNj36Laz7wcSABsjr9tOTnVl0fvvMce/JgQ92rOYRa4zGsXL/iWRuWWE29zqVrEvR0jWlkDaZ6eI575dnvUu8zdS5VVVc3WZdmetrGoWCuU3vVTb2k2dRLesVJl2m2/6lgvlP71U/vUje5RzXTuqmrOlUf3n/qmk/qalNca5rpyyboK51mY+omcpiSWY0arPDUV85J01Bw12kltTw3Evp7j8dXFpHKIsYZSFopJM18/ONfZHFyESnNoKV5tl3wUdzaZCr35k8++vQaxWjDK3S/V+/1Wjka6skVL+qcYk3eApQV9YsIimvwbivf+2ihfqfnnnmJV510LIphfHSJ7952E5df9FYOVUtMl+c576JX8/j8Y1x0/sf41h23ExnL9f9yM9+963uMDo+zcTCgbe/+zav4/n99G4BsqdQw4bU43pCgiwds/bNV83R4cmu1WEzo7NyAEjE9NUKlUpI6YVYcIAg5Cb4xsfdGZ+cr/P5H3s9nPv8FvDF85N0fYftvXkScKEjKl/7la2SujDrPn157baBwS4S1BW782k9Iq57v3PZtxMfsuOUm3nvVe7j4zDfxsydvXYPf1Ip86g6zXjXVQ5ys1WSYmdbWdTQ3N6Peourp7OxhZQtFjWHs6sl64/Gtb3ydL//TvyMYPvKBj7D9yjdw+bvPy9EABbXseulXZM6DSODxEZ4Dnl+NPckf/fHVXHbJJZx16pm88MQevvLZb3D/07fL6gJiZTNrPTrkmgyfx6vGt2rhtbS0aBRFdbaV17CQnVuz40CjlYS54ZicGefdH7qSvhM2cOnllxJJC4WkiSiJsFEBMUlgTwGoIbatFIqGJC5SSCKQhOnZSa666iqueOcVyPpFHnhmh9SWRni+qRcMK8+vMZ5rWxH9qrW5yly3HL1VozhjdmYpgEpGMSKMj4/WZ7LRHIJ2w4zFcUGdBuKEqkcoYKTm6aTeyjvumON54YUXwrbMvKET4HplaNMQ+w8MY/Lkva2tjfn5Wak9t+YTgvaFGlhVI/iH43DHWTfXq6/+A52fn8cQhSQ4CuYwNTXGioA5mqYmp6DVQCPwmjWUa4JqFlJEAfUaGBvACy/9KsCTPhAYEIfB4jXj4PBoAKQ1tPgXDi2taKNWZajknbZaLRmAsZqgjQXGYUI2NccYcah6lBrxPSbLqquvyOu5WvlcO9565Vu48OKLiKzgMmVpqUQURbS1FhBTQPLephGlUs0oFAp5vA0TY20ctkfkbBJjwfu12znCtt9gRY35dK0mdg2ed0W7dSGrlcB5AReKWhfhvVszK4HbI0Rho0uDq77njtt55rmnsDbiuOOOY9ulFyIYMu8D4UgqgXWlTTz04IOc/bozMbTgWQaUNCvnO3+WsXHGXbf9grvu+hkf+uDvHa6dWvEMh3nU2qa6xrGtCJkuAxlCIWzyJOSzjQ+oe1dVAjNxBQc69lUn1xOCqckZPv+5f+bkk17Dm698Ez5zeA3X3XP33YyOj/DEE09w+umncdZrz861YkGq3HrrT3n++edRV+D0009peC4EE20MeTWMOAT1l9vqv8rxiLW6rq0LIxroXV5YmJ+TwxC8vByr3bS3a4NuPWUrxUILE5NjrF/XgRhlenqa9vb1dHb041xKU6HIxPRBItsCGEbH9nLiiSdyycXbueXmO3hx1xOoCr29fUSmFZVlnnrieSamRuvOZ9Xg67mqPwwSOaImgxRgreAyx+LSIqJgjKjmu9pqNw1YzwqFO3VCZAt4zUiidYgI1hqy1LN4KMWYCYxEHDp0CGubc9ON6O3tZWZmln/98hcoFtbT09PP3Nwc1UqGKZaxJmYtUrjauwcSYx1gqysgWrUm1yaozM5Nsbi4UN99LibhRz++UVdO0VX/A2weOpqpqTlQQ3tHK0IB0Wb6+nuwVrGmgFAguHzFSAH1MTZyGEmIooTW1mZs5FH1FJuSvJDOuPCic9aAVq7B8ZjAlNS4HicDoWKlH3KYkC7NBGqAchT2yEjGW976ds4/75wjFGuGltYm7e7ropoeAiKyrMro2AHEljHGsH59B8Z6vJZJszLOOXbtfoGxsYOBgqZVoijGGIORQtCGD3y+0bFJlpaXG504YfNnzSH6PDFwrKzVmkPSlb9XbxIV4rhJnUtzKhq5Jw0BOHi1BCELoUaga/0Gzjz7dFQtzocO1cTEFP39/TmNNGb37t14reKyhk2okoXMTlo56ujefNedBy2QuTLGCBMTY/T1buIN57+Wv/irv62LekS4BnK8x64SdtVfNSeSpiVRAdHAGUUD6QDxOSKeBmIv4ZckoihQQpEq42OzAPT2djMyup8avbOjYz1Hb9nK0NAQQ0MbOXRoCTRiy5YtrO9sDhQ3tczMzOHyolu9oaenD+99Tqhfa3i+wTylAbI8gr2t9ViqijovKms9mSImbAkWLCb/fvOWjXgvGFpwroKxYKKYnp6Q2Huf0dbWgdcSWE+x0MrMzJQcddQQQkTn+l6MdWRZTtb1RbxPmZ6eDsRFsXzhi/9aF+xIx4oMa/DY2ruVDKExFnpc6kTU1D2a+hVwN2A2AQpsb2/H+5Q0W2RgsA/UoC4k9SMjI7gs7MmamZnFaguPPvJg/Z4zM3N4DRtP5+cP0dHehUoJa5ppbekMYYwqxqzpbeS/GdIYv5XanuyGlt1akRtPgEBFc64iqhnWCgiBM64K3oLEdK7vBY0YG50FQmWyvORwTlFXII6a6Oruxhhobm7GZWVmZubCnTKLsY4oJhDxvc1R9pDqmShAnuNjU5x99oU01o+qLiybGsgGedJeq3dXa3xNCPF5glzLeMB7J2mais9U6pMhDsXhfIbzJeLY1vGV6ZmRAC77lKbWhH17X0RVKSRNFJsLmCjM/rPP/pKO9g0YiXAZFJqCpRhJmJ2dDHmqBuRcqazSXBAqpvEHE1aEXUHb60KusueGHoMQ1wWt1WjqnPjMSfg/FadVEM/GweOoQZlDR21hbn45cNo1QCmRLaIqPPLIY/VZVudCy9xD5qoUkqYceVe8hi3BkbX09nWSpildHZ0NTqKGDDTw5GUFxlyb3pl6llBDomvtsHr3Kl+HR8A0zz/vHATL/OI4k5PTqCpppUpzkwk/MWUMnZ3rQt+DmOuu+17DzDu8i3C+wvJSFZuXdnPzE3S0d4NkTEwezKlrhkq1tEpjNdMMJZvJkQypd5oDRzfXej1O1vPRPBGopVO5+RqpJeYrIFJXV5fGhSjsnM0/i+OVNp93BmMB70irVQ4Oj4rNN6o0J7GefMYZVCopaZqSpaWQjknYDeR0GXFNqMnIUs/M5ARLpUUJSsnp3JmlWq3mnPaIKAq0VTFh7NZakiRZwV3XEg0a8dWX4xJs6OytExYQAndAwqvW4xdrFIP+4t6f6errlfo5gorYcJ1YNcbk90IRq6EWXtsiyChX5vE+Y3FxEVXHxMQYWm8ZhAIhy7Jf/6NDNS3XMolGbZrI5taz0koTFVa3BwNxUNf8dAUYxEjoGaoiJu8QB5oetR92CFrjML4AhP1lAOWSp1AosLQ8T9u6JpxzlJbTPLz5lU2ir3TIqhi18vmpm08mLhaIoij8Ro4qqQuzaG1M2GQmpJUSR3rOxvUDzFYWiTGoQKbBeiT/Pa7we2PCpg29R7w+ipLQImwKdWZbWxsoGLG0tCQBiTCG/w8EeQw7I6UObAAAAABJRU5ErkJggg==';
+
+function drawMiner(){
+  const mx=MINER_X, by=MINER_FEET;
+  // 绘制江屿图片（透明底，像素风格）
+  const iw=57, ih=90;
+  ctx.imageSmoothingEnabled=false;
+  ctx.drawImage(JIANGYU_IMG, mx-iw/2, by-ih, iw, ih);
+  // 分数
+  ctx.fillStyle='#ffd700';ctx.font='bold 14px monospace';ctx.textAlign='center';
+  ctx.fillText('$:'+gs.score,mx,by+22);
+}
+
+// ── 道具 HUD ─────────────────────────────────────────
+function drawFxHUD(){
+  const active=[];
+  if(gs.fx.speedBoost) active.push({icon:'⚡',label:'速度+20%'});
+  if(gs.fx.luckGold)   active.push({icon:'🍀',label:'金块+12%'});
+  if(gs.fx.rockWorth)  active.push({icon:'📖',label:'石头×6'});
+  if(active.length===0) return;
+
+  const boxW=88, boxH=28, padX=10, padY=10;
+  ctx.fillStyle='#00000066';
+  ctx.beginPath();
+  ctx.roundRect(padX, padY, boxW*active.length + 6*(active.length-1) + 16, boxH, 6);
+  ctx.fill();
+
+  active.forEach((fx,i)=>{
+    const bx=padX+8+i*(boxW+6);
+    // badge bg
+    ctx.fillStyle='#ffd70033';
+    ctx.beginPath();ctx.roundRect(bx,padY+4,boxW,boxH-8,4);ctx.fill();
+    ctx.strokeStyle='#ffd70088';ctx.lineWidth=1;
+    ctx.beginPath();ctx.roundRect(bx,padY+4,boxW,boxH-8,4);ctx.stroke();
+    // text
+    ctx.font='12px monospace';ctx.textAlign='left';
+    ctx.fillStyle='#ffffffff';
+    ctx.fillText(fx.icon+' '+fx.label, bx+6, padY+17);
+  });
+}
+
+function drawAimLine(){
+  const h=gs.hook;
+  if(h.out||h.returning||gs.gameOver) return;
+  const ox=MINER_X,oy=HOOK_OY,cos=Math.cos(h.angle),sin=Math.sin(h.angle);
+  let t=9999;
+  if(Math.abs(cos)>0.001) t=Math.min(t,(cos>0?W-ox:-ox)/cos);
+  if(Math.abs(sin)>0.001) t=Math.min(t,(sin>0?H-oy:-oy)/sin);
+  t=Math.max(0,t);
+  const ex=ox+cos*t,ey=oy+sin*t;
+  ctx.save();
+  ctx.strokeStyle='#ffd700';ctx.lineWidth=1.5;ctx.globalAlpha=0.4;ctx.setLineDash([8,6]);
+  ctx.beginPath();ctx.moveTo(ox,oy);ctx.lineTo(ex,ey);ctx.stroke();ctx.setLineDash([]);
+  const steps=Math.floor(t/50);
+  for(let s=1;s<=steps;s++){const d=s*50,px=ox+cos*d,py=oy+sin*d;ctx.fillStyle=`rgba(255,215,0,${0.5*(1-s/(steps+1))})`;ctx.globalAlpha=1;ctx.beginPath();ctx.arc(px,py,2.5,0,Math.PI*2);ctx.fill();}
+  const al=12,aw=5,ax=ex-cos*al,ay=ey-sin*al,ppx=-sin,ppy=cos;
+  ctx.fillStyle='#ffd700';ctx.globalAlpha=0.75;
+  ctx.beginPath();ctx.moveTo(ex,ey);ctx.lineTo(ax+ppx*aw,ay+ppy*aw);ctx.lineTo(ax-ppx*aw,ay-ppy*aw);ctx.closePath();ctx.fill();
+  ctx.restore();
+}
+
+function hookTip(){const h=gs.hook;return{x:MINER_X+Math.cos(h.angle)*h.len,y:HOOK_OY+Math.sin(h.angle)*h.len};}
+
+function drawHook(){
+  const h=gs.hook;
+  const tip=(h.out||h.returning)?hookTip():{x:MINER_X,y:HOOK_OY+12};
+  const tx=Math.round(tip.x),ty=Math.round(tip.y);
+  ctx.strokeStyle='#c8a060';ctx.lineWidth=2;ctx.setLineDash([4,2]);
+  ctx.beginPath();ctx.moveTo(MINER_X,HOOK_OY);ctx.lineTo(tx,ty);ctx.stroke();ctx.setLineDash([]);
+  ctx.fillStyle='#cccccc';ctx.fillRect(tx-4,ty-4,8,8);
+  ctx.fillStyle='#888';ctx.fillRect(tx-2,ty+2,4,7);
+  ctx.fillStyle='#aaa';ctx.fillRect(tx-3,ty-3,6,6);
+  ctx.fillStyle='#eee';ctx.fillRect(tx-2,ty-2,2,2);
+}
+
+const floats=[];
+function showFloat(x,y,val){floats.push({x,y,val,life:70});}
+function drawFloats(){
+  floats.forEach(f=>{
+    ctx.save();ctx.globalAlpha=f.life/70;
+    ctx.fillStyle='#ffd700';ctx.font='bold 14px monospace';ctx.textAlign='center';
+    ctx.fillText('+'+f.val,f.x,f.y-(70-f.life)*0.85);ctx.restore();f.life--;
+  });
+  for(let i=floats.length-1;i>=0;i--) if(floats[i].life<=0) floats.splice(i,1);
+}
+
+// ── logic ─────────────────────────────────────────────
+function calcOutSpeed(){ return gs.fx.speedBoost?4.56:3.8; }
+function calcPullSpeed(type){
+  const base={rock:0.7,gold_lg:1.5,gold_sm:2.2,gem:1.8,diamond:1.2}[type]||1.8;
+  return gs.fx.speedBoost?base*1.2:base;
+}
+
+function tryGrab(){
+  const tip=hookTip();
+  for(const it of gs.items){
+    if(!it.active||it.grabbed) continue;
+    if(Math.abs(tip.x-it.x)<it.w/2+6&&Math.abs(tip.y-it.y)<it.h/2+6){
+      it.grabbed=true;gs.hook.item=it;
+      gs.hook.returning=true;gs.hook.out=false;
+      gs.hook.speed=calcPullSpeed(it.type);
+      return true;
+    }
+  }
+  return false;
+}
+
+function update(){
+  if(gs.gameOver) return;
+  const h=gs.hook;
+  if(!h.out&&!h.returning){
+    h.angle+=0.020*h.dir;
+    if(h.angle>Math.PI*0.88){h.angle=Math.PI*0.88;h.dir=-1;}
+    if(h.angle<Math.PI*0.12){h.angle=Math.PI*0.12;h.dir=1;}
+  }
+  if(h.out){
+    h.len+=h.outSpeed;
+    const tip=hookTip();
+    if(tip.y>H-8||tip.x<0||tip.x>W){h.out=false;h.returning=true;h.speed=calcPullSpeed('gold_sm');}
+    else tryGrab();
+  }
+  if(h.returning){
+    h.len-=h.speed;
+    if(h.len<=0){
+      h.len=0;h.returning=false;h.out=false;
+      if(h.item){
+        gs.score+=h.item.val;gs.totalGold+=h.item.val;
+        showFloat(MINER_X,HOOK_OY-15,h.item.val);
+        h.item.active=false;h.item=null;
+      }
+      h.speed=0;h.outSpeed=0;
+    }
+  }
+}
+
+function fire(){
+  if(gs.gameOver) return;
+  const h=gs.hook;
+  if(h.out||h.returning) return;
+  if(!gs.started){gs.started=true;startTimer();}
+  h.outSpeed=calcOutSpeed();
+  h.out=true;h.len=0;
+}
+
+function startTimer(){
+  timerIv=setInterval(()=>{
+    if(gs.gameOver){clearInterval(timerIv);return;}
+    gs.timeLeft--;
+    document.getElementById('timer-disp').textContent=gs.timeLeft;
+    if(gs.timeLeft<=0){clearInterval(timerIv);endLevel();}
+  },1000);
+}
+
+function endLevel(){
+  gs.gameOver=true;
+  const lv=LEVELS[gs.level];
+  const pass=gs.score>=lv.goal;
+  gs.history.push({level:gs.level+1,goal:lv.goal,score:gs.score,pass});
+  if(pass){
+    if(gs.level>=9){ showSummary(); }
+    else { showShop(); }
+  } else {
+    showOverlay('⏰ 时间到！',`得分 $${gs.score}，目标 $${lv.goal}<br>还差 $${lv.goal-gs.score}，再来一次！`,'重试',()=>{
+      // remove last failed record and retry
+      gs.history.pop();
+      initLevel();showGame();
+    });
+  }
+}
+
+// ── shop ──────────────────────────────────────────────
+function showShop(){
+  document.getElementById('game').style.display='none';
+  document.getElementById('shop').style.display='flex';
+  document.getElementById('shop-subtitle').textContent=`第${gs.level+1}关通过！准备进入第${gs.level+2}关`;
+  document.getElementById('shop-gold').textContent='$'+gs.totalGold;
+  selectedShopItem=-1;
+  gs.shopBought=[false,false,false];
+  updateShopUI();
+  drawShopIcons();
+  document.getElementById('shop-desc').querySelector('p').textContent='点击道具查看详情，每种道具本局只能购买一次。';
+}
+
+function updateShopUI(){
+  gs.shopBought.forEach((bought,i)=>{
+    const el=document.getElementById('si-'+i);
+    el.classList.toggle('sold-out',bought);
+    el.classList.remove('selected');
+  });
+}
+
+function selectShopItem(i){
+  if(gs.shopBought[i]) return;
+  selectedShopItem=i;
+  document.querySelectorAll('.shop-item').forEach((el,idx)=>{if(!gs.shopBought[idx])el.classList.toggle('selected',idx===i);});
+  document.getElementById('shop-desc').querySelector('p').textContent=SHOP_DEFS[i].desc;
+}
+
+function buyItem(){
+  if(selectedShopItem<0){document.getElementById('shop-desc').querySelector('p').textContent='⚠️ 请先选择一个道具！';return;}
+  if(gs.shopBought[selectedShopItem]){document.getElementById('shop-desc').querySelector('p').textContent='⚠️ 该道具已售罄！';return;}
+  const def=SHOP_DEFS[selectedShopItem];
+  if(gs.totalGold<def.price){document.getElementById('shop-desc').querySelector('p').textContent='⚠️ 金币不足！';return;}
+  gs.totalGold-=def.price;
+  gs.pendingFx[def.applyKey]=true;
+  gs.shopBought[selectedShopItem]=true;
+  document.getElementById('shop-gold').textContent='$'+gs.totalGold;
+  document.getElementById('shop-desc').querySelector('p').textContent='✅ 购买成功！'+def.desc;
+  updateShopUI();
+  selectedShopItem=-1;
+}
+
+function startNextLevel(){gs.level++;initLevel();showGame();}
+
+function drawShopIcons(){
+  (()=>{const c=document.getElementById('sc-0').getContext('2d');c.clearRect(0,0,50,50);c.fillStyle='#ffaa00';c.fillRect(15,10,20,6);c.fillStyle='#ffdd44';c.fillRect(10,16,30,26);c.fillStyle='#fff6';c.fillRect(15,20,8,14);c.fillStyle='#cc8800';c.fillRect(10,40,30,4);c.fillStyle='#fff';c.font='8px monospace';c.textAlign='center';c.fillText('XXX',25,32);})();
+  (()=>{const c=document.getElementById('sc-1').getContext('2d');c.clearRect(0,0,50,50);c.fillStyle='#44cc44';c.beginPath();c.arc(25,20,9,0,Math.PI*2);c.fill();c.beginPath();c.arc(16,28,8,0,Math.PI*2);c.fill();c.beginPath();c.arc(34,28,8,0,Math.PI*2);c.fill();c.fillStyle='#228822';c.fillRect(23,34,4,12);})();
+  (()=>{const c=document.getElementById('sc-2').getContext('2d');c.clearRect(0,0,50,50);c.fillStyle='#3366aa';c.fillRect(10,8,30,36);c.fillStyle='#2244aa';c.fillRect(10,8,5,36);c.fillStyle='#fff';c.font='7px monospace';c.textAlign='center';c.fillText('石头',25,26);c.fillText('收藏书',25,36);})();
+}
+
+// ── summary ───────────────────────────────────────────
+function showSummary(){
+  document.getElementById('game').style.display='none';
+  document.getElementById('shop').style.display='none';
+  const s=document.getElementById('summary');
+  s.style.display='flex';
+  document.getElementById('sum-total').textContent='$'+gs.totalGold;
+
+  // star rating
+  const stars = gs.totalGold>=15000?'⭐⭐⭐':gs.totalGold>=8000?'⭐⭐':'⭐';
+  document.getElementById('sum-subtitle').textContent='总挖掘金币  '+stars;
+
+  const tbody=document.getElementById('sum-tbody');
+  tbody.innerHTML='';
+  gs.history.forEach(h=>{
+    const tr=document.createElement('tr');
+    const passStr=h.pass?'<span class="pass">✓ 通过</span>':'<span class="fail">✗ 失败</span>';
+    tr.innerHTML=`<td>第${h.level}关</td><td>$${h.goal}</td><td>$${h.score}</td><td>${passStr}</td>`;
+    tbody.appendChild(tr);
+  });
+}
+
+function replayGame(){
+  document.getElementById('summary').style.display='none';
+  gs=makeGS();initLevel();showGame();
+}
+
+// ── overlay ───────────────────────────────────────────
+let overlayCallback=null;
+function showOverlay(title,body,btnText,cb){
+  document.getElementById('ov-title').textContent=title;
+  document.getElementById('ov-body').innerHTML=body;
+  document.getElementById('ov-btn').textContent=btnText;
+  overlayCallback=cb;
+  document.getElementById('overlay').style.display='flex';
+}
+function overlayAction(){
+  document.getElementById('overlay').style.display='none';
+  if(overlayCallback) overlayCallback();
+}
+function showGame(){
+  document.getElementById('shop').style.display='none';
+  document.getElementById('summary').style.display='none';
+  document.getElementById('game').style.display='flex';
+}
+
+// ── loop ──────────────────────────────────────────────
+function loop(){
+  update();drawScene();
+  gs.items.forEach(it=>{
+    if(!it.active) return;
+    if(it.grabbed){const tip=hookTip();it.x=tip.x;it.y=tip.y;}
+    if(it.shape==='gold')    drawGold(it);
+    else if(it.shape==='rock')    drawRock(it);
+    else if(it.shape==='gem')     drawGem(it);
+    else if(it.shape==='diamond') drawDiamond(it);
+  });
+  drawAimLine();drawHook();drawMiner();
+  drawFxHUD();  // 道具HUD在最上层
+  drawFloats();
+  requestAnimationFrame(loop);
+}
+
+canvas.addEventListener('click',fire);
+canvas.addEventListener('touchend',e=>{e.preventDefault();fire();},{passive:false});
+document.addEventListener('keydown',e=>{if(e.code==='Space'){e.preventDefault();fire();}});
+
+gs=makeGS();initLevel();showGame();loop();
+</script>
+</body>
+</html>
